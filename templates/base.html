@@ -1,0 +1,69 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}GovBridge — National Interoperability Platform{% endblock %}</title>
+  <script>
+    (function () {
+      var t = localStorage.getItem("govbridge_theme") || "dark";
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="{% static 'css/govbridge.css' %}">
+  <script defer src="{% static 'js/govbridge.js' %}"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="{% url 'home' %}" class="brand">
+        <span class="brand-mark">GB</span>
+        <span>
+          GovBridge
+          <span class="brand-sub">Interoperability &amp; Once-Only Gateway</span>
+        </span>
+      </a>
+
+      <nav class="nav-links">
+        <a href="{% url 'home' %}" class="{% if request.resolver_match.url_name == 'home' %}active{% endif %}">Home</a>
+        <a href="{% url 'citizen_portal' %}" class="{% if request.resolver_match.url_name == 'citizen_portal' or request.resolver_match.url_name == 'application_detail' %}active{% endif %}">Citizen Portal</a>
+        <a href="{% url 'interop_console' %}" class="{% if request.resolver_match.url_name == 'interop_console' %}active{% endif %}">Interoperability Console</a>
+      </nav>
+
+      <div class="user-pill">
+        <button id="themeToggleBtn" type="button" class="theme-toggle" onclick="toggleGovBridgeTheme()">&#9728; Light</button>
+        {% if user.is_authenticated %}
+          <span style="font-weight:600;">{{ user.get_full_name|default:user.username }}</span>
+          {% if current_profile %}
+            <span class="role-chip">{{ current_profile.get_role_display }}</span>
+          {% endif %}
+          <form method="post" action="{% url 'logout' %}" style="display:inline;">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline btn-sm" style="background:transparent;color:#cbd5e1;border-color:rgba(255,255,255,0.2);">Sign Out</button>
+          </form>
+        {% else %}
+          <a href="{% url 'login' %}" class="btn btn-primary btn-sm">Sign In</a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    {% if messages %}
+      <div class="flash-list">
+        {% for message in messages %}
+          <div class="flash flash-{{ message.tags|default:'info' }}"><span>{{ message }}</span></div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer style="max-width:1340px;margin:0 auto;padding:0 24px 32px;color:var(--muted);font-size:0.82rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+    <span>GovBridge Interoperability Exchange &bull; Canonical Schema Normalization &bull; HMAC-SHA256 &amp; Hash-Chained Audit Ledger</span>
+    <span class="mono">Correlation ID: {{ request.correlation_id|default:"-" }}</span>
+  </footer>
+</body>
+</html>

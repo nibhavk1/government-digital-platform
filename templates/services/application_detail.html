@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}{{ application.reference_number }} — GovBridge{% endblock %}
+
+{% block content %}
+<div class="page-header reveal">
+  <div>
+    <div class="mono" style="font-size:0.82rem;color:var(--muted);">
+      <a href="{% url 'citizen_portal' %}">&larr; Back to Citizen Portal</a> &bull; Ref: {{ application.reference_number }}
+    </div>
+    <h1 class="page-title">{{ application.service.name }}</h1>
+    <p class="page-subtitle">Applicant: <strong>{{ application.citizen.full_name }}</strong> (<span class="mono">{{ application.citizen.national_id }}</span>) &bull; Lead Agency: {{ application.service.lead_agency.name }}</p>
+    <div class="progress-pill-bar" style="max-width:360px;">
+      {% for step in steps %}
+        <div class="progress-seg {% if step.status == 'VERIFIED' %}done{% elif step.status == 'BLOCKED_CONSENT' %}warn{% elif step.status == 'RETRY_QUEUED' or step.status == 'FAILED' %}fail{% endif %}" title="{{ step.step_title }}: {{ step.get_status_display }}"></div>
+      {% endfor %}
+    </div>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+    {% if application.status == 'APPROVED' %}
+      <span class="badge badge-success" style="font-size:0.9rem;padding:6px 14px;"><span class="pulse-dot"></span> {{ application.get_status_display }}</span>
+    {% elif application.status == 'REJECTED' %}
+      <span class="badge badge-danger" style="font-size:0.9rem;padding:6px 14px;">{{ application.get_status_display }}</span>
+    {% elif application.status == 'ACTION_REQUIRED' or application.status == 'CONSENT_PENDING' %}
+      <span class="badge badge-warn" style="font-size:0.9rem;padding:6px 14px;">{{ application.get_status_display }}</span>
+    {% else %}
+      <span class="badge badge-info" style="font-size:0.9rem;padding:6px 14px;">{{ application.get_status_display }}</span>
+    {% endif %}
+
+    {% if application.status != 'APPROVED' and application.status != 'REJECTED' %}
+      <form method="post" action="{% url 'orchestrate_application' application.id %}" style="display:flex;gap:8px;flex-wrap:wrap;">
+        {% csrf_token %}
+        <button type="submit" name="grant_consents" value="1" class="btn btn-primary btn-sm">Grant Consents &amp; Orchestrate</button>
+        <button type="submit" name="grant_consents" value="0" class="btn btn-outline btn-sm">Retry Without Granting Consent</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card reveal">
+    <div class="card-header">
+      <h2 class="card-title">Cross-Agency Verification Pipeline</h2>
+      <span style="font-size:0.8rem;color:var(--muted);">Zero duplicate data entry</span>
+    </div>
+    {% for step in steps %}
+      <div class="step-row">
+        <div>
+          <div style="font-weight:700;">{{ step.order }}. {{ step.step_title }}</div>
+          <div style="font-size:0.82rem;color:var(--text-soft);margin-top:3px;">
+            Verified by: <strong>{{ step.agency.name }}</strong> &bull; {{ step.schema.name }}
+          </div>
+          {% if step.error_message %}
+            <div style="font-size:0.8rem;color:var(--rose);margin-top:5px;">{{ step.error_message }}</div>
+          {% endif %}
+          {% if step.exchange_log %}
+            <div style="font-size:0.76rem;color:var(--muted);margin-top:5px;">
+              Audit Record #{{ step.exchange_log.sequence_number }} &bull; Verified via {{ step.agency.get_protocol_display }}
+            </div>
+          {% endif %}
+        </div>
+        <div>
+          {% if step.status == 'VERIFIED' %}
+            <span class="badge badge-success"><span class="pulse-dot"></span> Verified</span>
+          {% elif step.status == 'BLOCKED_CONSENT' %}
+            <span class="badge badge-warn">Consent Required</span>
+          {% elif step.status == 'RETRY_QUEUED' %}
+            <span class="badge badge-danger">Retry Queued</span>
+          {% elif step.status == 'FAILED' %}
+            <span class="badge badge-danger">Failed</span>
+          {% else %}
+            <span class="badge badge-neutral">Pending</span>
+          {% endif %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="card reveal">
+    <div class="card-header">
+      <h2 class="card-title">Consolidated "Once-Only" Citizen Dossier</h2>
+      <span class="badge badge-success"><span class="pulse-dot"></span> Verified Data</span>
+    </div>
+    {% if dossier_sections %}
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        {% for section in dossier_sections %}
+          <div style="border:1px solid var(--border);border-radius:11px;padding:12px;background:var(--surface-alt);">
+            <div style="font-weight:700;font-size:0.9rem;margin-bottom:8px;">{{ section.title }}</div>
+            <div class="kv-grid">
+              {% for f in section.fields %}
+                <div class="kv-item">
+                  <div class="kv-label">{{ f.label }}</div>
+                  <div class="kv-value">{{ f.value }}</div>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p style="color:var(--muted);font-size:0.9rem;">No cross-agency data fetched yet. Click <strong>Grant Consents &amp; Orchestrate</strong> above to pull verified records from each agency.</p>
+    {% endif %}
+
+    {% if profile and profile.role != 'CITIZEN' %}
+      <hr style="border:none;border-top:1px solid var(--border);margin:18px 0;">
+      <h3 style="font-size:0.95rem;margin:0 0 10px;">Agency Officer Review</h3>
+      <form method="post" action="{% url 'officer_review_application' application.id %}">
+        {% csrf_token %}
+        <div style="margin-bottom:10px;">
+          <label>Officer Notes</label>
+          <textarea name="officer_notes" rows="2" placeholder="Optional review comments...">{{ application.officer_notes }}</textarea>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button type="submit" name="decision" value="APPROVE" class="btn btn-success btn-sm">Approve Application</button>
+          <button type="submit" name="decision" value="REJECT" class="btn btn-danger btn-sm">Reject Application</button>
+        </div>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Sign In — GovBridge{% endblock %}
+
+{% block content %}
+<div class="grid-2" style="max-width:980px;margin:24px auto;">
+  <div class="card reveal">
+    <h1 class="card-title" style="font-size:1.35rem;margin-bottom:14px;">Sign In to GovBridge</h1>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <div style="margin-bottom:12px;">
+        <label for="id_username">Username</label>
+        <input id="id_username" type="text" name="username" required placeholder="e.g. aarav">
+      </div>
+      <div style="margin-bottom:16px;">
+        <label for="id_password">Password</label>
+        <input id="id_password" type="password" name="password" required placeholder="demo1234">
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Sign In</button>
+    </form>
+  </div>
+
+  <div class="card reveal">
+    <h2 class="card-title" style="font-size:1.15rem;margin-bottom:8px;">One-Click Demo Personas</h2>
+    <p style="font-size:0.86rem;color:var(--text-soft);margin-top:0;">Password for all seeded accounts is <span class="mono">demo1234</span>, or switch instantly below:</p>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      {% for persona in demo_profiles %}
+        <div class="node-item">
+          <div>
+            <strong>{{ persona.full_name }}</strong>
+            <div style="font-size:0.78rem;color:var(--muted);">
+              <span class="mono">{{ persona.user.username }}</span> &bull; {{ persona.national_id }} &bull; {{ persona.get_role_display }}
+              {% if persona.agency %} ({{ persona.agency.name }}){% endif %}
+            </div>
+          </div>
+          <form method="post" action="{% url 'demo_switch_user' persona.user.username %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline btn-sm">Use Persona &rarr;</button>
+          </form>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

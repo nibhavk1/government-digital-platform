@@ -1,0 +1,309 @@
+{% extends "base.html" %}
+{% block title %}Citizen Portal — GovBridge{% endblock %}
+
+{% block content %}
+<div class="page-header reveal">
+  <div>
+    <h1 class="page-title">Unified Citizen Portal</h1>
+    <p class="page-subtitle">Apply once per life event, track cross-agency verifications, and control your Once-Only Digital Wallet &amp; data consents in one place.</p>
+  </div>
+</div>
+
+<div class="subtabs reveal">
+  <button type="button" class="subtab-btn {% if active_tab == 'services' %}active{% endif %}" onclick="switchPortalTab('services', this)">Once-Only Services &amp; Applications</button>
+  <button type="button" class="subtab-btn {% if active_tab == 'wallet' %}active{% endif %}" onclick="switchPortalTab('wallet', this)">Digital Wallet &amp; Consents</button>
+</div>
+
+<!-- TAB 1: SERVICES & APPLICATIONS -->
+<div id="tab-services" class="tab-panel {% if active_tab == 'services' %}active{% endif %}">
+  <div style="display:flex;justify-content:flex-end;margin-bottom:14px;">
+    <input id="serviceSearchInput" type="text" placeholder="Filter service bundles..." style="max-width:280px;" oninput="filterServices(this.value)">
+  </div>
+
+  <div class="grid-2" id="serviceGrid">
+    {% for service in services %}
+      <div class="card kpi-card service-card" data-search="{{ service.name|lower }} {{ service.description|lower }} {{ service.get_category_display|lower }}">
+        <div class="card-header">
+          <div>
+            <span class="badge badge-info">{{ service.get_category_display }}</span>
+            <h2 class="card-title" style="margin-top:8px;">{{ service.name }}</h2>
+          </div>
+          <span class="badge badge-success"><span class="pulse-dot"></span> SLA: {{ service.sla_hours }}h</span>
+        </div>
+        <p style="font-size:0.9rem;color:var(--text-soft);margin:0 0 14px;">{{ service.description }}</p>
+
+        <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:0.83rem;">
+          <div style="margin-bottom:6px;">
+            <strong>Fragmentation Eliminated:</strong> Replaces <strong>{{ service.traditional_steps_count }} separate agency forms</strong> with 1 Once-Only bundle.
+          </div>
+          <strong>Orchestrated Checks ({{ service.required_verifications|length }}):</strong><br>
+          {% for step in service.required_verifications %}
+            <span class="badge badge-neutral" style="margin:5px 4px 0 0;">{{ step.step_title }}</span>
+          {% endfor %}
+        </div>
+
+        {% if user.is_authenticated %}
+          <form method="post" action="{% url 'apply_for_service' service.code %}">
+            {% csrf_token %}
+            <div style="margin-bottom:10px;">
+              <label>Application Note (optional)</label>
+              <input type="text" name="applicant_notes" placeholder="e.g. Submitting for FY 2026 registration">
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <button type="submit" name="auto_consent" value="1" class="btn btn-primary btn-sm">Grant Once-Only Consent &amp; Submit</button>
+              <button type="submit" name="auto_consent" value="0" class="btn btn-outline btn-sm">Create Draft (Test Consent Gate)</button>
+            </div>
+          </form>
+        {% else %}
+          <a href="{% url 'login' %}?next={% url 'citizen_portal' %}" class="btn btn-outline btn-sm">Sign in to Apply &rarr;</a>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Submitted Service Applications</h2>
+      <span class="badge badge-neutral">{{ applications|length }} shown</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Reference</th>
+            <th>Service Bundle</th>
+            <th>Citizen</th>
+            <th>Status</th>
+            <th>Created</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for app in applications %}
+            <tr>
+              <td class="mono">{{ app.reference_number }}</td>
+              <td>{{ app.service.name }}</td>
+              <td>{{ app.citizen.full_name }} <span class="mono" style="color:var(--muted);">({{ app.citizen.national_id }})</span></td>
+              <td>
+                {% if app.status == 'APPROVED' %}
+                  <span class="badge badge-success"><span class="pulse-dot"></span> {{ app.get_status_display }}</span>
+                {% elif app.status == 'REJECTED' %}
+                  <span class="badge badge-danger">{{ app.get_status_display }}</span>
+                {% elif app.status == 'ACTION_REQUIRED' or app.status == 'CONSENT_PENDING' %}
+                  <span class="badge badge-warn">{{ app.get_status_display }}</span>
+                {% else %}
+                  <span class="badge badge-info">{{ app.get_status_display }}</span>
+                {% endif %}
+              </td>
+              <td>{{ app.created_at|date:"Y-m-d H:i" }}</td>
+              <td><a href="{% url 'application_detail' app.id %}" class="btn btn-outline btn-sm">Inspect Workflow &rarr;</a></td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6" style="color:var(--muted);">No applications yet. Choose any service above to start.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- TAB 2: DIGITAL WALLET & CONSENTS -->
+<div id="tab-wallet" class="tab-panel {% if active_tab == 'wallet' %}active{% endif %}">
+  {% if not user.is_authenticated %}
+    <div class="card">
+      <h2 class="card-title" style="margin-bottom:8px;">Sign in to access the Digital Wallet &amp; Consent Ledger</h2>
+      <p style="color:var(--text-soft);margin-bottom:14px;">Inspect unified canonical records across agencies and grant or revoke scoped data-sharing tokens.</p>
+      <a href="{% url 'login' %}?next={% url 'citizen_portal' %}?tab=wallet" class="btn btn-primary btn-sm">Sign In / Choose Demo Persona &rarr;</a>
+    </div>
+  {% else %}
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-header" style="margin-bottom:0;">
+        <div>
+          <h2 class="card-title">Wallet Identity: {{ target_citizen.full_name }} (<span class="mono">{{ target_citizen.national_id }}</span>)</h2>
+          <div style="font-size:0.84rem;color:var(--text-soft);">Aggregates verified canonical fields across heterogeneous agency systems via active consent.</div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          {% if profile.role != 'CITIZEN' and all_citizens %}
+            <form method="get" style="display:flex;gap:6px;align-items:center;">
+              <input type="hidden" name="tab" value="wallet">
+              <select name="national_id" onchange="this.form.submit()">
+                {% for c in all_citizens %}
+                  <option value="{{ c.national_id }}" {% if c.national_id == target_citizen.national_id %}selected{% endif %}>{{ c.full_name }} ({{ c.national_id }})</option>
+                {% endfor %}
+              </select>
+            </form>
+          {% endif %}
+          <a href="?tab=wallet&national_id={{ target_citizen.national_id }}&refresh=1" class="btn btn-primary btn-sm">Sync Live Across Consented Agencies</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Grant New Scoped Data Consent</h2>
+        </div>
+        <form method="post" action="{% url 'grant_consent' %}">
+          {% csrf_token %}
+          <input type="hidden" name="citizen_national_id" value="{{ target_citizen.national_id }}">
+          <div class="form-grid" style="margin-bottom:12px;">
+            <div>
+              <label>Provider Agency</label>
+              <select id="consentAgencySelect" name="agency_code" onchange="syncConsentSchema(this.value)">
+                {% for m in mappings %}
+                  <option value="{{ m.agency.code }}">{{ m.agency.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div>
+              <label>Information Category</label>
+              <select id="consentSchemaSelect" name="schema_code">
+                {% for m in mappings %}
+                  <option value="{{ m.schema.code }}">{{ m.schema.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="form-grid" style="margin-bottom:14px;">
+            <div>
+              <label>Purpose of Sharing</label>
+              <input type="text" name="purpose" value="Once-Only Citizen Wallet & Service Verification" required>
+            </div>
+            <div>
+              <label>Validity (Days)</label>
+              <input type="number" name="days" value="30" min="1" max="365">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">Grant Scoped Consent</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Consent Token History</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Agency / Schema</th>
+                <th>Purpose</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for c in consents %}
+                <tr>
+                  <td>
+                    <strong>{{ c.provider_agency.name }}</strong><br>
+                    <span style="font-size:0.78rem;color:var(--muted);">{{ c.schema.name }}</span>
+                  </td>
+                  <td style="font-size:0.82rem;">{{ c.purpose }}<br><span style="color:var(--muted);">Expires {{ c.expires_at|date:"Y-m-d" }}</span></td>
+                  <td>
+                    {% if c.status == 'ACTIVE' %}
+                      <span class="badge badge-success"><span class="pulse-dot"></span> Active</span>
+                    {% elif c.status == 'REVOKED' %}
+                      <span class="badge badge-danger">Revoked</span>
+                    {% else %}
+                      <span class="badge badge-neutral">{{ c.get_status_display }}</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if c.status == 'ACTIVE' %}
+                      <form method="post" action="{% url 'revoke_consent' c.id %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline btn-sm" style="color:var(--rose);">Revoke</button>
+                      </form>
+                    {% else %}
+                      <span style="color:var(--muted);font-size:0.8rem;">—</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="4" style="color:var(--muted);">No consent grants yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Federated Canonical Wallet Records</h2>
+      </div>
+      <div class="grid-2" style="margin-bottom:0;">
+        {% for item in wallet_records %}
+          <div style="border:1px solid var(--border);border-radius:12px;padding:15px;background:var(--surface-alt);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <div>
+                <strong>{{ item.mapping.schema.name }}</strong>
+                <div style="font-size:0.78rem;color:var(--muted);">{{ item.mapping.agency.name }} &bull; {{ item.mapping.agency.get_protocol_display }}</div>
+              </div>
+              {% if item.result %}
+                {% if item.result.success %}
+                  <span class="badge badge-success"><span class="pulse-dot"></span> Live Synced</span>
+                {% else %}
+                  <span class="badge badge-warn">{{ item.result.status }}</span>
+                {% endif %}
+              {% elif item.latest_log %}
+                <span class="badge badge-info">Cached (#{{ item.latest_log.sequence_number }})</span>
+              {% else %}
+                <span class="badge badge-neutral">Not Synced Yet</span>
+              {% endif %}
+            </div>
+            {% if item.fields %}
+              <div class="kv-grid">
+                {% for f in item.fields %}
+                  <div class="kv-item">
+                    <div class="kv-label">{{ f.label }}</div>
+                    <div class="kv-value">{{ f.value }}</div>
+                  </div>
+                {% endfor %}
+              </div>
+            {% elif item.result %}
+              <div style="font-size:0.84rem;color:var(--rose);">{{ item.result.error_message }}</div>
+            {% else %}
+              <div style="font-size:0.84rem;color:var(--muted);">Click <strong>Sync Live Across Consented Agencies</strong> above to fetch this verified record.</div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+</div>
+
+<script>
+function switchPortalTab(tabName, btn) {
+  document.querySelectorAll(".subtab-btn").forEach((b) => b.classList.remove("active"));
+  document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  const panel = document.getElementById("tab-" + tabName);
+  if (panel) panel.classList.add("active");
+  const url = new URL(window.location.href);
+  url.searchParams.set("tab", tabName);
+  window.history.replaceState({}, "", url);
+}
+
+function filterServices(query) {
+  const q = query.trim().toLowerCase();
+  document.querySelectorAll(".service-card").forEach((card) => {
+    const text = card.getAttribute("data-search") || "";
+    card.style.display = text.includes(q) ? "" : "none";
+  });
+}
+
+const CONSENT_SCHEMA_MAP = {
+  {% for m in mappings %}
+    "{{ m.agency.code }}": "{{ m.schema.code }}",
+  {% endfor %}
+};
+function syncConsentSchema(agencyCode) {
+  const target = document.getElementById("consentSchemaSelect");
+  if (target && CONSENT_SCHEMA_MAP[agencyCode]) {
+    target.value = CONSENT_SCHEMA_MAP[agencyCode];
+  }
+}
+</script>
+{% endblock %}

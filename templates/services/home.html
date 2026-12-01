@@ -1,0 +1,418 @@
+{% extends "base.html" %}
+{% block title %}GovBridge — National Digital Service Interoperability Gateway{% endblock %}
+
+{% block content %}
+<section class="hero-stage">
+  <canvas id="heroNetworkCanvas"></canvas>
+  <div class="hero-aura"></div>
+
+  <div class="hero-grid">
+    <div>
+      <div class="hero-eyebrow">
+        <span class="pulse-dot"></span>
+        National Interoperability &amp; Once-Only Gateway
+      </div>
+
+      <div class="hero-title-wrap">
+        <h1 class="hero-title" aria-label="GovBridge">
+          <span class="hero-letter" style="--i:0">G</span><span class="hero-letter" style="--i:1">o</span><span class="hero-letter" style="--i:2">v</span><span class="hero-letter accent" style="--i:3">B</span><span class="hero-letter accent" style="--i:4">r</span><span class="hero-letter accent" style="--i:5">i</span><span class="hero-letter accent" style="--i:6">d</span><span class="hero-letter accent" style="--i:7">g</span><span class="hero-letter accent" style="--i:8">e</span>
+        </h1>
+      </div>
+
+      <div class="bridge-svg-wrap" aria-hidden="true">
+        <svg viewBox="0 0 440 52" width="100%" height="52">
+          <defs>
+            <linearGradient id="bridgeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#38bdf8" />
+              <stop offset="50%" stop-color="#3b82f6" />
+              <stop offset="100%" stop-color="#34d399" />
+            </linearGradient>
+          </defs>
+          <line class="bridge-deck-line" x1="12" y1="42" x2="428" y2="42" />
+          <line class="bridge-deck-line" x1="120" y1="14" x2="120" y2="42" />
+          <line class="bridge-deck-line" x1="220" y1="8" x2="220" y2="42" />
+          <line class="bridge-deck-line" x1="320" y1="14" x2="320" y2="42" />
+          <path class="bridge-arch-base" d="M 12 42 Q 220 -18 428 42" />
+          <path class="bridge-arch-pulse" d="M 12 42 Q 220 -18 428 42" />
+          <circle cx="12" cy="42" r="5" fill="#38bdf8" />
+          <circle cx="220" cy="12" r="5" fill="#818cf8" />
+          <circle cx="428" cy="42" r="5" fill="#34d399" />
+        </svg>
+      </div>
+
+      <div class="hero-rotator">
+        <span style="color:var(--muted);font-size:0.9rem;">&rsaquo;</span>
+        <span id="heroRotatorText" class="hero-rotator-text">Unifying Legacy XML, SOAP &amp; REST Agencies</span>
+      </div>
+
+      <p class="hero-lead">
+        Eliminating fragmented public service delivery. GovBridge connects isolated government platforms through canonical data adapters, explicit citizen consent tokens, and a tamper-evident SHA-256 audit ledger.
+      </p>
+
+      <div class="hero-cta-row">
+        <a href="{% url 'citizen_portal' %}" class="btn btn-primary">Open Citizen Portal &rarr;</a>
+        <a href="{% url 'interop_console' %}" class="btn btn-outline">Interoperability Console</a>
+        <button id="pingHealthBtn" type="button" class="btn btn-outline" onclick="pingFederationHealth()">Live Health Ping</button>
+      </div>
+
+      <div class="hero-metrics">
+        <div>
+          <div class="hero-metric-val"><span data-count-to="{{ healthy_count }}">{{ healthy_count }}</span>/{{ agency_count }}</div>
+          <div class="hero-metric-lbl">Agencies Online</div>
+        </div>
+        <div>
+          <div class="hero-metric-val" data-count-to="{{ schema_count }}">{{ schema_count }}</div>
+          <div class="hero-metric-lbl">Canonical Schemas</div>
+        </div>
+        <div>
+          <div class="hero-metric-val" data-count-to="{{ active_consents_count }}">{{ active_consents_count }}</div>
+          <div class="hero-metric-lbl">Active Consents</div>
+        </div>
+        <div>
+          <div class="hero-metric-val" style="color:var(--emerald);">
+            {% if chain_status.valid %}100%{% else %}ALERT{% endif %}
+          </div>
+          <div class="hero-metric-lbl">Ledger Integrity ({{ total_exchanges }})</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hero-showcase">
+      <div class="card-header" style="margin-bottom:10px;">
+        <span class="card-title" style="font-size:0.95rem;">Live Protocol Bridge Preview</span>
+        <span class="badge badge-success"><span class="pulse-dot"></span> HMAC-SHA256 Signed</span>
+      </div>
+
+      <div class="proto-tabs">
+        <button type="button" class="proto-tab active" onclick="switchHeroSample('xml', this)">Civil Registry (XML)</button>
+        <button type="button" class="proto-tab" onclick="switchHeroSample('soap', this)">Tax Authority (SOAP)</button>
+        <button type="button" class="proto-tab" onclick="switchHeroSample('json', this)">Health (REST JSON)</button>
+      </div>
+
+      <pre id="heroRawBox" class="code-block" style="font-size:0.74rem;max-height:145px;"></pre>
+
+      <div class="bridge-beam">
+        <span>GovBridge Canonical Adapter &bull; Consent Verified &rarr;</span>
+      </div>
+
+      <pre id="heroCanonicalBox" class="code-block" style="font-size:0.74rem;max-height:155px;"></pre>
+    </div>
+  </div>
+</section>
+
+<div id="livePingBanner" class="flash flash-info" style="display:none;margin-bottom:18px;"></div>
+
+<div class="card reveal" style="margin-bottom:24px;">
+  <div class="card-header">
+    <h2 class="card-title">Live Federated Interoperability Bus</h2>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <span class="badge badge-info"><span class="pulse-dot"></span> {{ successful_exchanges }}/{{ total_exchanges }} Verified Exchanges &bull; {{ forms_eliminated }} Forms Eliminated</span>
+      <a href="{% url 'interop_console' %}?tab=agencies" class="btn btn-outline btn-sm">Simulate Outages &rarr;</a>
+    </div>
+  </div>
+
+  <div class="hub-diagram">
+    <div class="node-list">
+      {% for agency in agencies %}
+        <div class="node-item" data-agency-node="{{ agency.code }}">
+          <div style="flex:1;min-width:0;">
+            <strong>{{ agency.name }}</strong>
+            <div style="font-size:0.77rem;color:var(--muted);">{{ agency.department }} &bull; <span class="mono">{{ agency.get_protocol_display }}</span></div>
+            <div class="latency-track">
+              <div class="latency-fill" data-latency-bar style="width:{% if agency.health_status == 'OFFLINE' %}100%{% elif agency.health_status == 'DEGRADED' %}85%{% else %}35%{% endif %};{% if agency.health_status == 'OFFLINE' %}background:var(--rose);{% elif agency.health_status == 'DEGRADED' %}background:var(--amber);{% endif %}"></div>
+            </div>
+          </div>
+          <div style="text-align:right;">
+            {% if agency.health_status == 'HEALTHY' %}
+              <span class="badge badge-success"><span class="pulse-dot"></span> {{ agency.avg_latency_ms }}ms</span>
+            {% elif agency.health_status == 'DEGRADED' %}
+              <span class="badge badge-warn">Degraded</span>
+            {% else %}
+              <span class="badge badge-danger">Offline</span>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+
+    <svg class="hub-connectors" viewBox="0 0 90 280" aria-hidden="true">
+      <path class="flow-line" d="M 0 28 C 45 28, 45 140, 90 140" />
+      <path class="flow-packet" d="M 0 28 C 45 28, 45 140, 90 140" />
+      <path class="flow-line" d="M 0 84 C 45 84, 45 140, 90 140" />
+      <path class="flow-packet" d="M 0 84 C 45 84, 45 140, 90 140" style="animation-delay:0.25s" />
+      <path class="flow-line" d="M 0 140 L 90 140" />
+      <path class="flow-packet" d="M 0 140 L 90 140" style="animation-delay:0.5s" />
+      <path class="flow-line" d="M 0 196 C 45 196, 45 140, 90 140" />
+      <path class="flow-packet" d="M 0 196 C 45 196, 45 140, 90 140" style="animation-delay:0.75s" />
+      <path class="flow-line" d="M 0 252 C 45 252, 45 140, 90 140" />
+      <path class="flow-packet" d="M 0 252 C 45 252, 45 140, 90 140" style="animation-delay:1.0s" />
+    </svg>
+
+    <div class="hub-core">
+      <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;color:#7dd3fc;font-weight:700;">Interoperability Bus</div>
+      <div style="font-size:1.35rem;font-weight:900;margin:8px 0;letter-spacing:-0.02em;">GovBridge Core</div>
+      <div style="font-size:0.8rem;color:#e0f2fe;line-height:1.65;">
+        1. XML / SOAP / REST Adapters<br>
+        2. Canonical Schema Mapper<br>
+        3. Consent &amp; HMAC-SHA256 Gate<br>
+        4. Hash-Chained Audit Ledger
+      </div>
+    </div>
+
+    <svg class="hub-connectors" viewBox="0 0 90 280" aria-hidden="true">
+      <path class="flow-line" d="M 0 140 C 45 140, 45 36, 90 36" />
+      <path class="flow-packet" d="M 0 140 C 45 140, 45 36, 90 36" />
+      <path class="flow-line" d="M 0 140 C 45 140, 45 105, 90 105" />
+      <path class="flow-packet" d="M 0 140 C 45 140, 45 105, 90 105" style="animation-delay:0.3s" />
+      <path class="flow-line" d="M 0 140 C 45 140, 45 175, 90 175" />
+      <path class="flow-packet" d="M 0 140 C 45 140, 45 175, 90 175" style="animation-delay:0.6s" />
+      <path class="flow-line" d="M 0 140 C 45 140, 45 244, 90 244" />
+      <path class="flow-packet" d="M 0 140 C 45 140, 45 244, 90 244" style="animation-delay:0.9s" />
+    </svg>
+
+    <div class="node-list">
+      <div class="node-item">
+        <div>
+          <strong>Once-Only Services</strong>
+          <div style="font-size:0.78rem;color:var(--muted);">{{ services_count }} multi-agency life-event bundles</div>
+        </div>
+        <a href="{% url 'citizen_portal' %}?tab=services" class="btn btn-outline btn-sm">Open &rarr;</a>
+      </div>
+      <div class="node-item">
+        <div>
+          <strong>Citizen Digital Wallet</strong>
+          <div style="font-size:0.78rem;color:var(--muted);">Unified dossier + granular consent control</div>
+        </div>
+        <a href="{% url 'citizen_portal' %}?tab=wallet" class="btn btn-outline btn-sm">Wallet &rarr;</a>
+      </div>
+      <div class="node-item">
+        <div>
+          <strong>Protocol Adapter Lab &amp; API</strong>
+          <div style="font-size:0.78rem;color:var(--muted);">Test normalization &amp; OpenAPI v1 endpoints</div>
+        </div>
+        <a href="{% url 'interop_console' %}?tab=lab" class="btn btn-outline btn-sm">Lab &rarr;</a>
+      </div>
+      <div class="node-item">
+        <div>
+          <strong>Tamper-Evident Audit Ledger</strong>
+          <div style="font-size:0.78rem;color:var(--muted);">SHA-256 verifiable cross-agency trail</div>
+        </div>
+        <a href="{% url 'interop_console' %}?tab=audit" class="btn btn-outline btn-sm">Verify &rarr;</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if quick_personas %}
+<div class="card reveal" style="margin-bottom:24px;">
+  <div class="card-header">
+    <h2 class="card-title">Instant Demo Persona Switcher</h2>
+    <span style="font-size:0.82rem;color:var(--muted);">Switch roles in one click to test Citizen, Officer, and Auditor workflows</span>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;">
+    {% for persona in quick_personas %}
+      <form method="post" action="{% url 'demo_switch_user' persona.user.username %}">
+        {% csrf_token %}
+        <button type="submit" class="btn {% if user.username == persona.user.username %}btn-primary{% else %}btn-outline{% endif %} btn-sm">
+          {{ persona.full_name }} ({{ persona.get_role_display }})
+        </button>
+      </form>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<div class="grid-2">
+  <div class="card reveal">
+    <div class="card-header">
+      <h2 class="card-title">Recent Multi-Agency Applications</h2>
+      <a href="{% url 'citizen_portal' %}" class="btn btn-outline btn-sm">Citizen Portal &rarr;</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Reference</th>
+            <th>Service</th>
+            <th>Citizen</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for app in recent_apps %}
+            <tr>
+              <td><a href="{% url 'application_detail' app.id %}" class="mono">{{ app.reference_number }}</a></td>
+              <td>{{ app.service.name }}</td>
+              <td>{{ app.citizen.full_name }}</td>
+              <td>
+                {% if app.status == 'APPROVED' %}
+                  <span class="badge badge-success">{{ app.get_status_display }}</span>
+                {% elif app.status == 'REJECTED' %}
+                  <span class="badge badge-danger">{{ app.get_status_display }}</span>
+                {% elif app.status == 'ACTION_REQUIRED' or app.status == 'CONSENT_PENDING' %}
+                  <span class="badge badge-warn">{{ app.get_status_display }}</span>
+                {% else %}
+                  <span class="badge badge-info">{{ app.get_status_display }}</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4" style="color:var(--muted);">No applications submitted yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card reveal">
+    <div class="card-header">
+      <h2 class="card-title">Latest Interoperability Exchanges</h2>
+      <a href="{% url 'interop_console' %}?tab=audit" class="btn btn-outline btn-sm">Audit Ledger &rarr;</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Agency / Schema</th>
+            <th>Protocol</th>
+            <th>Outcome</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in recent_logs %}
+            <tr>
+              <td class="mono">#{{ log.sequence_number }}</td>
+              <td>
+                <strong>{{ log.provider_agency.name }}</strong><br>
+                <span style="font-size:0.78rem;color:var(--muted);">{{ log.schema.code }}</span>
+              </td>
+              <td><span class="badge badge-indigo">{{ log.protocol_used }}</span></td>
+              <td>
+                {% if log.status == 'SUCCESS' %}
+                  <span class="badge badge-success">Success ({{ log.latency_ms }}ms)</span>
+                {% elif log.status == 'DENIED_NO_CONSENT' %}
+                  <span class="badge badge-warn">Denied (No Consent)</span>
+                {% else %}
+                  <span class="badge badge-danger">{{ log.get_status_display }}</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4" style="color:var(--muted);">No exchange logs recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const HERO_SAMPLES = {
+  xml: {
+    raw: `<CivilRecord>\n  <CitizenKey><NinCode>NID-2026-88412</NinCode></CitizenKey>\n  <LegalProfile>\n    <FullLegalName>Aarav Sharma</FullLegalName>\n    <BirthDateISO>1994-07-18</BirthDateISO>\n  </LegalProfile>\n</CivilRecord>`,
+    canonical: `{\n  "national_id": "NID-2026-88412",\n  "full_name": "Aarav Sharma",\n  "date_of_birth": "1994-07-18",\n  "_adapter_meta": { "protocol": "LEGACY_XML", "completeness_pct": 100 }\n}`
+  },
+  soap: {
+    raw: `<soapenv:Envelope><soapenv:Body>\n  <tax:TaxClearanceResponse>\n    <tax:TinId>TIN-IND-992014</tax:TinId>\n    <tax:ClearanceState>CLEARED</tax:ClearanceState>\n  </tax:TaxClearanceResponse>\n</soapenv:Body></soapenv:Envelope>`,
+    canonical: `{\n  "national_id": "NID-2026-88412",\n  "taxpayer_tin": "TIN-IND-992014",\n  "compliance_status": "CLEARED",\n  "_adapter_meta": { "protocol": "SOAP_ENVELOPE", "completeness_pct": 100 }\n}`
+  },
+  json: {
+    raw: `{\n  "member_hdr": { "citizen_nid": "NID-2026-88412", "health_uid": "NHP-8841-A" },\n  "coverage": { "benefit_tier": "UNIVERSAL_PLUS", "active_flag": "ELIGIBLE_ACTIVE" }\n}`,
+    canonical: `{\n  "national_id": "NID-2026-88412",\n  "insurance_id": "NHP-8841-A",\n  "eligibility_status": "ELIGIBLE_ACTIVE",\n  "_adapter_meta": { "protocol": "REST_JSON", "completeness_pct": 100 }\n}`
+  }
+};
+
+function switchHeroSample(kind, btn) {
+  document.querySelectorAll(".proto-tab").forEach((el) => el.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  const rawEl = document.getElementById("heroRawBox");
+  const canEl = document.getElementById("heroCanonicalBox");
+  if (rawEl && canEl && HERO_SAMPLES[kind]) {
+    rawEl.textContent = HERO_SAMPLES[kind].raw;
+    canEl.textContent = HERO_SAMPLES[kind].canonical;
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  switchHeroSample("xml", document.querySelector(".proto-tab"));
+
+  const phrases = [
+    "Unifying Legacy XML, SOAP & REST Agencies",
+    "Consent-First Once-Only Citizen Services",
+    "Cryptographically Verifiable SHA-256 Audit Ledger",
+    "Resilient Multi-Agency Workflow Orchestration"
+  ];
+  let idx = 0;
+  const rotEl = document.getElementById("heroRotatorText");
+  if (rotEl) {
+    setInterval(() => {
+      rotEl.style.opacity = "0";
+      rotEl.style.transform = "translateY(-6px)";
+      setTimeout(() => {
+        idx = (idx + 1) % phrases.length;
+        rotEl.textContent = phrases[idx];
+        rotEl.style.opacity = "1";
+        rotEl.style.transform = "translateY(0)";
+      }, 320);
+    }, 3400);
+  }
+
+  const canvas = document.getElementById("heroNetworkCanvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  let w = 0, h = 0;
+  const nodes = Array.from({ length: 26 }, () => ({
+    x: Math.random(),
+    y: Math.random(),
+    vx: (Math.random() - 0.5) * 0.00055,
+    vy: (Math.random() - 0.5) * 0.00055,
+    r: 1.8 + Math.random() * 2.2
+  }));
+
+  function resize() {
+    w = canvas.width = canvas.offsetWidth;
+    h = canvas.height = canvas.offsetHeight;
+  }
+  resize();
+  window.addEventListener("resize", resize);
+
+  function frame() {
+    ctx.clearRect(0, 0, w, h);
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    const nodeColor = isDark ? "rgba(56, 189, 248, 0.7)" : "rgba(37, 99, 235, 0.45)";
+    const lineRgb = isDark ? "56, 189, 248" : "37, 99, 235";
+
+    for (let i = 0; i < nodes.length; i++) {
+      const a = nodes[i];
+      a.x += a.vx;
+      a.y += a.vy;
+      if (a.x < 0 || a.x > 1) a.vx *= -1;
+      if (a.y < 0 || a.y > 1) a.vy *= -1;
+
+      const ax = a.x * w, ay = a.y * h;
+      ctx.beginPath();
+      ctx.arc(ax, ay, a.r, 0, Math.PI * 2);
+      ctx.fillStyle = nodeColor;
+      ctx.fill();
+
+      for (let j = i + 1; j < nodes.length; j++) {
+        const b = nodes[j];
+        const bx = b.x * w, by = b.y * h;
+        const dist = Math.hypot(ax - bx, ay - by);
+        if (dist < 155) {
+          ctx.beginPath();
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(bx, by);
+          ctx.strokeStyle = `rgba(${lineRgb}, ${(1 - dist / 155) * 0.25})`;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+});
+</script>
+{% endblock %}
